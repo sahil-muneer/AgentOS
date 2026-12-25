@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+*.log
+.pytest_cache/
+.vscode/
+main_v01.py
+main_v02.py
+*_backup.py
