@@ -29,7 +29,7 @@ class LLMEngine:
                 options={
     "temperature": TEMPERATURE,
     "num_ctx": CONTEXT_WINDOW,
-    "num_predict": 512
+    "num_predict": 1024
 }
             )
 
