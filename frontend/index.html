@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AgentOS | Intelligent Multi-Agent AI System</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="brand">
+                <div class="brand-logo">A</div>
+
+                <div>
+                    <h1>AgentOS</h1>
+                    <span>Version 0.5.0</span>
+                </div>
+            </div>
+
+            <button id="new-chat-btn" class="new-chat-btn">
+                + New Chat
+            </button>
+
+            <div class="sidebar-section">
+
+                <h3>AI AGENTS</h3>
+
+                <div class="sidebar-item">
+                    <span>💬</span> General Agent
+                </div>
+
+                <div class="sidebar-item">
+                    <span>💻</span> Coding Agent
+                </div>
+
+                <div class="sidebar-item">
+                    <span>🔍</span> Research Agent
+                </div>
+
+                <div class="sidebar-item">
+                    <span>📋</span> Planning Agent
+                </div>
+
+            </div>
+
+            <div class="sidebar-section">
+
+                <h3>LOCAL TOOLS</h3>
+
+                <div class="sidebar-item">
+                    <span>🧮</span> Calculator
+                </div>
+
+                <div class="sidebar-item">
+                    <span>📄</span> File Reader
+                </div>
+
+                <div class="sidebar-item">
+                    <span>✏️</span> File Writer
+                </div>
+
+                <div class="sidebar-item">
+                    <span>🖥️</span> System Info
+                </div>
+
+            </div>
+
+            <div class="sidebar-section">
+
+                <h3>SYSTEM INFORMATION</h3>
+
+                <div class="system-info">
+                    <span>AI Model</span>
+                    <strong id="model-name">qwen2.5:3b</strong>
+                </div>
+
+                <div class="system-info">
+                    <span>Execution</span>
+                    <strong>Local AI</strong>
+                </div>
+
+                <div class="system-info">
+                    <span>Saved Messages</span>
+                    <strong id="saved-messages">--</strong>
+                </div>
+
+            </div>
+
+            <div class="sidebar-footer">
+                <p>Developed by</p>
+                <strong>Sahil Muneer Nowsheri</strong>
+                <span>Mission AgentOS 2027</span>
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- HEADER -->
+            <header class="topbar">
+
+                <div>
+                    <h2>AgentOS Workspace</h2>
+                    <p>Intelligent Multi-Agent AI System</p>
+                </div>
+
+                <div class="connection-status">
+                    <span id="status-dot"
+                          class="status-dot"></span>
+
+                    <span id="connection-text">
+                        Connecting...
+                    </span>
+                </div>
+
+            </header>
+
+
+            <!-- STATISTICS -->
+            <section class="statistics">
+
+                <div class="stat-card">
+                    <span>AI Agents</span>
+                    <h2 id="agent-count">--</h2>
+                </div>
+
+                <div class="stat-card">
+                    <span>Local Tools</span>
+                    <h2 id="tool-count">--</h2>
+                </div>
+
+                <div class="stat-card">
+                    <span>Total Tasks</span>
+                    <h2 id="task-count">--</h2>
+                </div>
+
+                <div class="stat-card">
+                    <span>Success Rate</span>
+                    <h2 id="success-rate">--</h2>
+                </div>
+
+            </section>
+
+
+            <!-- CHAT AREA -->
+            <section id="chat-container"
+                     class="chat-container"
+                     aria-live="polite">
+
+                <div id="welcome-screen"
+                     class="welcome-screen">
+
+                    <div class="welcome-logo">A</div>
+
+                    <h1>Welcome to AgentOS</h1>
+
+                    <p>
+                        Your intelligent local AI assistant.
+                        Ask questions, solve problems,
+                        write code and execute tools.
+                    </p>
+
+                    <div class="suggestions">
+
+                        <button class="suggestion-card"
+                                data-prompt="What is Python?">
+
+                            <span>💻</span>
+                            <strong>Learn Programming</strong>
+                            <small>What is Python?</small>
+
+                        </button>
+
+                        <button class="suggestion-card"
+                                data-prompt="Calculate 250 * 4">
+
+                            <span>🧮</span>
+                            <strong>Calculate</strong>
+                            <small>Calculate 250 × 4</small>
+
+                        </button>
+
+                        <button class="suggestion-card"
+                                data-prompt="Explain artificial intelligence">
+
+                            <span>🔍</span>
+                            <strong>Research</strong>
+                            <small>Explain artificial intelligence</small>
+
+                        </button>
+
+                        <button class="suggestion-card"
+                                data-prompt="Create a Python learning roadmap">
+
+                            <span>📋</span>
+                            <strong>Plan a Task</strong>
+                            <small>Create a learning roadmap</small>
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- MESSAGE INPUT -->
+            <section class="input-section">
+
+                <div id="typing-indicator"
+                     class="typing-indicator"
+                     hidden>
+
+                    AgentOS is processing your request...
+
+                </div>
+
+                <form id="chat-form" class="chat-form">
+
+                    <textarea
+                        id="message-input"
+                        placeholder="Ask AgentOS anything..."
+                        aria-label="Message AgentOS"
+                        rows="1"
+                        required></textarea>
+
+                    <button id="send-btn"
+                            type="submit">
+
+                        Send ➤
+
+                    </button>
+
+                </form>
+
+                <p class="input-footer">
+                    Powered by Ollama and Qwen 2.5 |
+                    Local AI + Local Tools
+                </p>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
