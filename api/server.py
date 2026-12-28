@@ -1,102 +1,697 @@
+"""
+AgentOS - Advanced REST API
 
+Multi-Agent AI System
+SQLite Conversation Management
+
+Developed by Sahil Muneer Nowsheri
+"""
+
+import logging
+
+from pathlib import Path
 from threading import Lock
+from typing import Optional
+from uuid import UUID
 
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+
 from pydantic import BaseModel, Field
 
 from core.agent_service import AgentService
 
-
-# Initialize FastAPI application
-app = FastAPI(
-    title="AgentOS API",
-    description="Intelligent Multi-Agent AI System",
-    version="0.5.0"
+from core.config import (
+    APP_NAME,
+    APP_VERSION,
+    DEVELOPER
 )
 
 
-# Initialize shared AgentOS service
+# ==========================================
+# APPLICATION CONFIGURATION
+# ==========================================
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+FRONTEND_DIR = BASE_DIR / "frontend"
+
+logger = logging.getLogger(__name__)
+
+
+# ==========================================
+# INITIALIZE FASTAPI
+# ==========================================
+
+app = FastAPI(
+
+    title="AgentOS API",
+
+    description=(
+        "Intelligent Multi-Agent AI System "
+        "with persistent conversation management, "
+        "local AI inference and local tools."
+    ),
+
+    version=APP_VERSION
+
+)
+
+
+# ==========================================
+# INITIALIZE AGENT SERVICE
+# ==========================================
+
 service = AgentService()
 
-# Protect shared memory and session statistics
 service_lock = Lock()
 
 
-# Request model
+# ==========================================
+# REQUEST MODELS
+# ==========================================
+
 class ChatRequest(BaseModel):
+
     message: str = Field(
+
         min_length=1,
+
         max_length=10000
+
+    )
+
+    conversation_id: Optional[UUID] = None
+
+
+class CreateConversationRequest(BaseModel):
+
+    title: str = Field(
+
+        default="New Chat",
+
+        min_length=1,
+
+        max_length=100
+
     )
 
 
-# Root endpoint
-@app.get("/")
+class RenameConversationRequest(BaseModel):
+
+    title: str = Field(
+
+        min_length=1,
+
+        max_length=100
+
+    )
+
+
+# ==========================================
+# ROOT ENDPOINT
+# ==========================================
+
+@app.get("/", tags=["System"])
 def root():
+
     return {
-        "application": "AgentOS",
-        "api_version": "0.5.0",
-        "developer": "Sahil Muneer Nowsheri",
+
+        "application": APP_NAME,
+
+        "api_version": APP_VERSION,
+
+        "developer": DEVELOPER,
+
         "message": "Welcome to AgentOS API",
-        "documentation": "/docs"
+
+        "documentation": "/docs",
+
+        "frontend": "/app/",
+
+        "database": "SQLite"
+
     }
 
 
-# Health check endpoint
-@app.get("/api/health")
+# ==========================================
+# HEALTH CHECK
+# ==========================================
+
+@app.get("/api/health", tags=["System"])
 def health():
+
     return {
+
         "status": "healthy",
-        "service": "AgentOS API"
+
+        "service": "AgentOS API",
+
+        "version": APP_VERSION
+
     }
 
 
-# System status endpoint
-@app.get("/api/status")
+# ==========================================
+# SYSTEM STATUS
+# ==========================================
+
+@app.get("/api/status", tags=["System"])
 def get_status():
+
+    try:
+
+        with service_lock:
+
+            return service.get_status()
+
+    except Exception:
+
+        logger.exception(
+            "Unable to retrieve system status."
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to retrieve system status."
+
+        )
+
+
+# ==========================================
+# AVAILABLE AI AGENTS
+# ==========================================
+
+@app.get("/api/agents", tags=["Agents"])
+def get_agents():
+
     with service_lock:
-        return service.get_status()
+
+        agents = service.get_agents()
+
+    return {
+
+        "success": True,
+
+        "count": len(agents),
+
+        "agents": agents
+
+    }
 
 
-# Chat endpoint
-@app.post("/api/chat")
+# ==========================================
+# AVAILABLE LOCAL TOOLS
+# ==========================================
+
+@app.get("/api/tools", tags=["Tools"])
+def get_tools():
+
+    with service_lock:
+
+        tools = service.get_tools()
+
+    return {
+
+        "success": True,
+
+        "count": len(tools),
+
+        "tools": tools
+
+    }
+
+
+# ==========================================
+# SEND CHAT MESSAGE
+# ==========================================
+
+@app.post("/api/chat", tags=["Chat"])
 def chat(request: ChatRequest):
 
     message = request.message.strip()
 
     if not message:
+
         raise HTTPException(
+
             status_code=400,
+
             detail="Message cannot be empty."
+
         )
 
+    conversation_id = (
+
+        str(request.conversation_id)
+
+        if request.conversation_id is not None
+
+        else None
+
+    )
+
     try:
+
         with service_lock:
-            result = service.process_request(message)
+
+            # Validate SQLite conversation
+
+            if conversation_id is not None:
+
+                if not service.conversation_exists(
+                    conversation_id
+                ):
+
+                    raise HTTPException(
+
+                        status_code=404,
+
+                        detail="Conversation not found."
+
+                    )
+
+            # Process AI or local tool request
+
+            result = service.process_request(
+
+                user_input=message,
+
+                conversation_id=conversation_id
+
+            )
 
         return result
 
+    except HTTPException:
+
+        raise
+
     except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="AgentOS could not process the request."
+
+        logger.exception(
+            "Chat processing failed."
         )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail=(
+                "AgentOS could not process "
+                "the request."
+            )
+
+        )
+
+
+# ==========================================
+# CREATE CONVERSATION
+# ==========================================
+
+@app.post(
+    "/api/conversations",
+    tags=["Conversations"],
+    status_code=201
+)
+def create_conversation(
+    request: CreateConversationRequest
+):
+
+    title = request.title.strip()
+
+    if not title:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail="Conversation title cannot be empty."
+
+        )
+
+    try:
+
+        with service_lock:
+
+            conversation = service.create_conversation(
+                title
+            )
+
+        return {
+
+            "success": True,
+
+            "conversation": conversation
+
+        }
+
+    except ValueError as error:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail=str(error)
+
+        )
+
+    except Exception:
+
+        logger.exception(
+            "Conversation creation failed."
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to create conversation."
+
+        )
+
+
+# ==========================================
+# LIST ALL CONVERSATIONS
+# ==========================================
+
+@app.get(
+    "/api/conversations",
+    tags=["Conversations"]
+)
+def list_conversations():
+
+    try:
+
+        with service_lock:
+
+            conversations = service.list_conversations()
+
+        return {
+
+            "success": True,
+
+            "count": len(conversations),
+
+            "conversations": conversations
+
+        }
+
+    except Exception:
+
+        logger.exception(
+            "Unable to list conversations."
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to retrieve conversations."
+
+        )
+
+
+# ==========================================
+# GET SINGLE CONVERSATION
+# ==========================================
+
+@app.get(
+    "/api/conversations/{conversation_id}",
+    tags=["Conversations"]
+)
+def get_conversation(conversation_id: UUID):
+
+    try:
+
+        with service_lock:
+
+            conversation = service.get_conversation(
+                str(conversation_id)
+            )
+
+        if conversation is None:
+
+            raise HTTPException(
+
+                status_code=404,
+
+                detail="Conversation not found."
+
+            )
+
+        return {
+
+            "success": True,
+
+            "conversation": conversation
+
+        }
+
+    except HTTPException:
+
+        raise
+
+    except Exception:
+
+        logger.exception(
+            "Conversation retrieval failed."
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to retrieve conversation."
+
+        )
+
+
+# ==========================================
+# RENAME CONVERSATION
+# ==========================================
+
+@app.patch(
+    "/api/conversations/{conversation_id}",
+    tags=["Conversations"]
+)
+def rename_conversation(
+
+    conversation_id: UUID,
+
+    request: RenameConversationRequest
+
+):
+
+    title = request.title.strip()
+
+    if not title:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail="Conversation title cannot be empty."
+
+        )
+
+    try:
+
+        with service_lock:
+
+            updated = service.rename_conversation(
+
+                str(conversation_id),
+
+                title
+
+            )
+
+            if not updated:
+
+                raise HTTPException(
+
+                    status_code=404,
+
+                    detail="Conversation not found."
+
+                )
+
+        return {
+
+            "success": True,
+
+            "message": "Conversation renamed successfully.",
+
+            "conversation_id": str(conversation_id),
+
+            "title": title
+
+        }
+
+    except HTTPException:
+
+        raise
+
+    except ValueError as error:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail=str(error)
+
+        )
+
+    except Exception:
+
+        logger.exception(
+            "Conversation rename failed."
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to rename conversation."
+
+        )
+
+
+# ==========================================
+# DELETE CONVERSATION
+# ==========================================
+
+@app.delete(
+    "/api/conversations/{conversation_id}",
+    tags=["Conversations"]
+)
+def delete_conversation(conversation_id: UUID):
+
+    try:
+
+        with service_lock:
+
+            deleted = service.delete_conversation(
+                str(conversation_id)
+            )
+
+        if not deleted:
+
+            raise HTTPException(
+
+                status_code=404,
+
+                detail="Conversation not found."
+
+            )
+
+        return {
+
+            "success": True,
+
+            "message": "Conversation deleted successfully.",
+
+            "conversation_id": str(conversation_id)
+
+        }
+
+    except HTTPException:
+
+        raise
+
+    except Exception:
+
+        logger.exception(
+            "Conversation deletion failed."
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to delete conversation."
+
+        )
+
+
+# ==========================================
+# GET CONVERSATION MEMORY
+# ==========================================
+
+@app.get(
+    "/api/conversations/{conversation_id}/memory",
+    tags=["Memory"]
+)
+def get_conversation_memory(conversation_id: UUID):
+
+    try:
+
+        conversation_id_text = str(conversation_id)
+
+        with service_lock:
+
+            if not service.conversation_exists(
+                conversation_id_text
+            ):
+
+                raise HTTPException(
+
+                    status_code=404,
+
+                    detail="Conversation not found."
+
+                )
+
+            memory = service.get_memory(
+                conversation_id_text
+            )
+
+        return {
+
+            "success": True,
+
+            "memory": memory
+
+        }
+
+    except HTTPException:
+
+        raise
+
+    except Exception:
+
+        logger.exception(
+            "Memory retrieval failed."
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to retrieve conversation memory."
+
+        )
+
 
 # ==========================================
 # AGENTOS FRONTEND HOSTING
 # ==========================================
 
-from pathlib import Path
-from fastapi.staticfiles import StaticFiles
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-FRONTEND_DIR = BASE_DIR / "frontend"
-
 app.mount(
+
     "/app",
+
     StaticFiles(
+
         directory=str(FRONTEND_DIR),
+
         html=True
+
     ),
+
     name="frontend"
+
 )
