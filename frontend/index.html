@@ -27,7 +27,7 @@
         src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js">
     </script>
 
-    <script defer src="script.js"></script>
+    <script defer src="script.js?v=0.7.0-2"></script>
 
 </head>
 
@@ -54,7 +54,7 @@
 
                     <h1>AgentOS</h1>
 
-                    <span>Version 0.6.0</span>
+                    <span>Version 0.7.0</span>
 
                 </div>
 
@@ -370,12 +370,14 @@
             <section class="input-section">
 
                 <div id="typing-indicator"
-                     class="typing-indicator"
-                     hidden>
+     class="typing-indicator"
+     role="status"
+     aria-live="polite"
+     hidden>
 
-                    AgentOS is processing your request...
+    AgentOS is thinking...
 
-                </div>
+</div>
 
                 <form id="chat-form" class="chat-form">
 

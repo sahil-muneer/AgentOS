@@ -6,7 +6,12 @@ SQLite Conversation Management
 
 Developed by Sahil Muneer Nowsheri
 """
+import json
+import anyio
 
+from contextlib import aclosing
+from fastapi import Depends
+from fastapi.responses import StreamingResponse
 import logging
 
 from pathlib import Path
@@ -223,12 +228,220 @@ def get_tools():
 
     }
 
+# ==========================================
+# ACTIVE CONVERSATION MANAGEMENT
+# ==========================================
 
+# Prevent simultaneous requests in the same
+# conversation within this server process.
+
+active_turns = set()
+
+turn_lock = Lock()
+
+
+async def reserve_turn(request: ChatRequest):
+
+    key = request.conversation_id
+
+    with turn_lock:
+
+        if key in active_turns:
+
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "A reply is already running "
+                    "in this conversation."
+                )
+            )
+
+        active_turns.add(key)
+
+    try:
+
+        yield
+
+    finally:
+
+        with turn_lock:
+
+            active_turns.discard(key)
+
+
+# ==========================================
+# STREAMING RESPONSE HANDLER
+# ==========================================
+
+class ChatStream(StreamingResponse):
+
+    media_type = "application/x-ndjson"
+
+    async def __call__(self, scope, receive, send):
+
+        # Monitor browser disconnection even
+        # before the first AI token arrives.
+
+        async with aclosing(self.body_iterator):
+
+            async with anyio.create_task_group() as group:
+
+                async def watch_disconnect():
+
+                    await self.listen_for_disconnect(
+                        receive
+                    )
+
+                    group.cancel_scope.cancel()
+
+                group.start_soon(
+                    watch_disconnect
+                )
+
+                try:
+
+                    await self.stream_response(send)
+
+                except OSError:
+
+                    # Browser connection closed.
+
+                    pass
+
+                finally:
+
+                    group.cancel_scope.cancel()
+
+
+# ==========================================
+# REAL-TIME CHAT STREAMING ENDPOINT
+# ==========================================
+
+@app.post(
+    "/api/chat/stream",
+    tags=["Chat"],
+    response_class=ChatStream,
+    dependencies=[Depends(reserve_turn)]
+)
+
+async def stream_chat(request: ChatRequest):
+
+    """
+    Stream AI responses as newline-delimited JSON.
+
+    Supported event types:
+    - status
+    - delta
+    - done
+    - error
+    """
+
+    message = request.message.strip()
+
+    # Validate message
+
+    if not message:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Message cannot be empty."
+        )
+
+    if message.startswith("/"):
+
+        raise HTTPException(
+            status_code=400,
+            detail="Use interface commands separately."
+        )
+
+    # Retrieve conversation identifier
+
+    conversation_id = (
+        str(request.conversation_id)
+        if request.conversation_id is not None
+        else None
+    )
+
+    # Validate conversation
+
+    if conversation_id is not None:
+
+        exists = await anyio.to_thread.run_sync(
+            service.conversation_exists,
+            conversation_id
+        )
+
+        if not exists:
+
+            raise HTTPException(
+                status_code=404,
+                detail="Conversation not found."
+            )
+
+    # Generate streaming events
+
+    async def events():
+
+        try:
+
+            async with aclosing(
+                service.stream_request(
+                    message,
+                    conversation_id
+                )
+            ) as stream:
+
+                async for event in stream:
+
+                    yield (
+                        json.dumps(
+                            event,
+                            ensure_ascii=False
+                        )
+                        + "\n"
+                    )
+
+        except Exception:
+
+            logger.error(
+                "Chat streaming failed."
+            )
+
+            yield (
+                json.dumps({
+                    "type": "error",
+                    "success": False,
+                    "error": (
+                        "AgentOS could not complete "
+                        "the streaming request."
+                    )
+                })
+                + "\n"
+            )
+
+    # Return streaming response
+
+    return ChatStream(
+        events(),
+        headers={
+            "Cache-Control": "no-store, no-transform",
+            "X-Accel-Buffering": "no"
+        }
+    )
+
+
+# ==========================================
+# STANDARD CHAT ENDPOINT
+# ==========================================
 # ==========================================
 # SEND CHAT MESSAGE
 # ==========================================
 
-@app.post("/api/chat", tags=["Chat"])
+@app.post(
+    "/api/chat",
+    tags=["Chat"],
+    dependencies=[Depends(reserve_turn)]
+)
 def chat(request: ChatRequest):
 
     message = request.message.strip()
