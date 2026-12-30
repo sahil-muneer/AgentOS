@@ -4,7 +4,11 @@ Multi-Conversation AI and Tool Execution Engine
 
 Developed by Sahil Muneer Nowsheri
 """
+from contextlib import aclosing
 
+import anyio
+
+from agents.base_agent import BaseAgent
 import time
 import json
 
@@ -403,6 +407,28 @@ class AgentService:
                 }
 
             # Calculate execution time
+            return self._finish_turn(
+                user_input,
+                conversation_id,
+                result,
+                start_time,
+                execution_mode
+            )
+
+    # ==========================================
+    # SHARED RESPONSE COMPLETION
+    # ==========================================
+
+    def _finish_turn(
+        self,
+        user_input,
+        conversation_id,
+        result,
+        start_time,
+        execution_mode
+    ):
+
+        with self._lock:
 
             result["total_execution_time"] = round(
 
@@ -462,7 +488,266 @@ class AgentService:
                     self.failed_tool_tasks += 1
 
             return result
+    # ==========================================
+    # REAL-TIME STREAMING REQUEST
+    # ==========================================
 
+    async def stream_request(
+        self,
+        message,
+        conversation_id=None
+    ):
+
+        """
+        Process a streaming request.
+
+        Only successfully completed AI responses
+        are passed to persistent memory.
+        """
+
+        # Validate user input
+
+        if not isinstance(message, str):
+
+            yield {
+                "type": "error",
+                "success": False,
+                "error": "Input must be a string."
+            }
+
+            return
+
+        message = message.strip()
+
+        if not message:
+
+            yield {
+                "type": "error",
+                "success": False,
+                "error": "Input cannot be empty."
+            }
+
+            return
+
+        if len(message) > 10000:
+
+            yield {
+                "type": "error",
+                "success": False,
+                "error": "Input cannot exceed 10000 characters."
+            }
+
+            return
+
+        if message.startswith("/"):
+
+            yield {
+                "type": "error",
+                "success": False,
+                "error": "Use interface commands separately."
+            }
+
+            return
+
+        # Validate conversation
+
+        if conversation_id is not None:
+
+            exists = await anyio.to_thread.run_sync(
+                self.conversation_exists,
+                conversation_id
+            )
+
+            if not exists:
+
+                yield {
+                    "type": "error",
+                    "success": False,
+                    "error": "Conversation not found."
+                }
+
+                return
+
+        start_time = time.perf_counter()
+
+        # Detect local tool requests
+
+        tool_request = self.tool_router.route(
+            message
+        )
+
+        # Direct execution for tools and memory
+
+        if (
+            tool_request is not None
+            or BaseAgent.is_memory_question(message)
+        ):
+
+            result = await anyio.to_thread.run_sync(
+                self.process_request,
+                message,
+                conversation_id
+            )
+
+            yield {
+                "type": (
+                    "done"
+                    if result.get("success")
+                    else "error"
+                ),
+                **result
+            }
+
+            return
+
+        # Prepare streaming result
+
+        result = {
+            "execution_mode": "agent",
+            "success": False
+        }
+
+        try:
+
+            # Notify frontend about routing
+
+            yield {
+                "type": "status",
+                "stage": "routing"
+            }
+
+            # Retrieve isolated conversation history
+
+            history = await anyio.to_thread.run_sync(
+                self.build_memory_context,
+                conversation_id
+            )
+
+            # Select the appropriate AI agent
+
+            category, agent = (
+                await self.router.select_stream_agent(
+                    message,
+                    history
+                )
+            )
+
+            # Notify frontend about generation
+
+            yield {
+                "type": "status",
+                "stage": "generating",
+                "agent": agent.name
+            }
+
+            generation_start = time.perf_counter()
+
+            chunks = []
+
+            # Prepare agent-specific messages
+
+            messages = agent.build_messages(
+                message,
+                history
+            )
+
+            # Stream AI response
+
+            async with aclosing(
+                agent.engine.stream(messages)
+            ) as stream:
+
+                async for chunk in stream:
+
+                    chunks.append(chunk)
+
+                    yield {
+                        "type": "delta",
+                        "text": chunk
+                    }
+
+            # Assemble complete response
+
+            answer = "".join(chunks)
+
+            if not answer.strip():
+
+                raise ValueError(
+                    "Empty AI response."
+                )
+
+            # Check for pending cancellation
+            # before saving the completed answer
+
+            await anyio.lowlevel.checkpoint()
+
+            # Prepare successful response
+
+            result.update({
+                "success": True,
+                "response": answer,
+                "agent": agent.name,
+                "category": category,
+                "model": agent.engine.model,
+                "response_time": round(
+                    time.perf_counter()
+                    - generation_start,
+                    2
+                )
+            })
+
+        except Exception:
+
+            result["error"] = (
+                "Generation interrupted. "
+                "Check Ollama and try again."
+            )
+
+        # Save completed response and update statistics
+
+        final_result = await anyio.to_thread.run_sync(
+            self._finish_stream,
+            message,
+            conversation_id,
+            result,
+            start_time
+        )
+
+        # Send final event
+
+        yield {
+            "type": (
+                "done"
+                if final_result.get("success")
+                else "error"
+            ),
+            **final_result
+        }
+
+    # ==========================================
+    # COMPLETE STREAMING REQUEST
+    # ==========================================
+
+    def _finish_stream(
+        self,
+        message,
+        conversation_id,
+        result,
+        start_time
+    ):
+
+        with self._lock:
+
+            self.session_tasks += 1
+            self.agent_tasks += 1
+
+            return self._finish_turn(
+                message,
+                conversation_id,
+                result,
+                start_time,
+                "agent"
+            )
     # ==========================================
     # SAVE CONVERSATION TURN
     # ==========================================

@@ -1,6 +1,6 @@
 /* =========================================
-   AGENTOS v0.6.0
-   Persistent Conversation Management
+   AGENTOS v0.7.0
+   Real-Time Streaming & Chat Management
    Developed by Sahil Muneer Nowsheri
 ========================================= */
 
@@ -8,24 +8,28 @@
 
 document.addEventListener("DOMContentLoaded", () => {
 
-    // APPLICATION CONFIGURATION
+    // =========================================
+    // CONFIGURATION
+    // =========================================
 
     const API_BASE = window.location.origin;
-
     const STORAGE_KEY = "agentos_active_conversation";
 
-    // DOM ELEMENTS
-
     const get = (id) => document.getElementById(id);
+
+    // =========================================
+    // DOM ELEMENTS
+    // =========================================
 
     const chatForm = get("chat-form");
     const messageInput = get("message-input");
     const sendBtn = get("send-btn");
+
     const chatContainer = get("chat-container");
     const welcomeScreen = get("welcome-screen");
     const typingIndicator = get("typing-indicator");
-    const newChatBtn = get("new-chat-btn");
 
+    const newChatBtn = get("new-chat-btn");
     const conversationList = get("conversation-list");
     const conversationTitle = get("conversation-title");
     const searchInput = get("search-conversations");
@@ -37,47 +41,36 @@ document.addEventListener("DOMContentLoaded", () => {
     const overlay = get("sidebar-overlay");
     const notification = get("notification");
 
-
+    // =========================================
     // APPLICATION STATE
+    // =========================================
 
     let conversations = [];
-
     let activeConversationId = null;
 
     let isProcessing = false;
+    let activeStream = null;
 
     let notificationTimer = null;
-
     let statisticsLoading = false;
 
-
-    // ==========================================
-    // UTILITY FUNCTIONS
-    // ==========================================
+    // =========================================
+    // GENERAL UTILITIES
+    // =========================================
 
     function updateText(id, value) {
-
         const element = get(id);
 
         if (element) {
             element.textContent = value;
         }
-
     }
-
 
     function scrollToBottom() {
-
-        chatContainer.scrollTop =
-            chatContainer.scrollHeight;
-
+        chatContainer.scrollTop = chatContainer.scrollHeight;
     }
 
-
-    function showNotification(
-        message,
-        isError = false
-    ) {
+    function showNotification(message, isError = false) {
 
         clearTimeout(notificationTimer);
 
@@ -90,121 +83,81 @@ document.addEventListener("DOMContentLoaded", () => {
         notification.hidden = false;
 
         notificationTimer = setTimeout(() => {
-
             notification.hidden = true;
-
         }, isError ? 7000 : 3000);
-
     }
 
+    // =========================================
+    // LOCAL STORAGE
+    // =========================================
 
     function saveActiveConversation(id) {
 
         try {
 
             if (id) {
-
-                localStorage.setItem(
-                    STORAGE_KEY,
-                    id
-                );
-
+                localStorage.setItem(STORAGE_KEY, id);
             } else {
-
-                localStorage.removeItem(
-                    STORAGE_KEY
-                );
-
+                localStorage.removeItem(STORAGE_KEY);
             }
 
         } catch (error) {
-
-            console.warn(
-                "Unable to save selected chat.",
-                error
-            );
-
+            console.warn("Unable to save selected chat.", error);
         }
-
     }
-
 
     function getSavedConversation() {
 
         try {
-
-            return localStorage.getItem(
-                STORAGE_KEY
-            );
-
-        } catch (error) {
-
+            return localStorage.getItem(STORAGE_KEY);
+        } catch {
             return null;
-
         }
-
     }
 
+    // =========================================
+    // API UTILITIES
+    // =========================================
 
-    // ==========================================
-    // API REQUEST ENGINE
-    // ==========================================
-
-    async function apiRequest(
-        endpoint,
-        options = {}
-    ) {
+    async function apiRequest(endpoint, options = {}) {
 
         const response = await fetch(
-
             `${API_BASE}${endpoint}`,
-
             options
-
         );
 
         const data = await response.json();
 
         if (!response.ok) {
 
-            const detail =
-                typeof data.detail === "string"
-                    ? data.detail
-                    : `HTTP error ${response.status}`;
+            const detail = typeof data.detail === "string"
+                ? data.detail
+                : `HTTP error ${response.status}`;
 
             const error = new Error(detail);
 
             error.status = response.status;
 
             throw error;
-
         }
 
         return data;
-
     }
-
 
     function jsonOptions(method, body) {
 
         return {
-
             method,
-
             headers: {
                 "Content-Type": "application/json"
             },
-
             body: JSON.stringify(body)
-
         };
-
     }
 
-
-    // ==========================================
+    // =========================================
     // BACKEND CONNECTION
-    // ==========================================
+    // =========================================
 
     function updateConnection(online) {
 
@@ -215,9 +168,11 @@ document.addEventListener("DOMContentLoaded", () => {
         connectionText.textContent = online
             ? "Backend Online"
             : "Backend Offline";
-
     }
 
+    // =========================================
+    // DASHBOARD STATISTICS
+    // =========================================
 
     async function loadStatistics() {
 
@@ -229,9 +184,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         try {
 
-            const data = await apiRequest(
-                "/api/status"
-            );
+            const data = await apiRequest("/api/status");
 
             const stats = data.statistics || {};
 
@@ -251,13 +204,8 @@ document.addEventListener("DOMContentLoaded", () => {
             );
 
             updateText(
-
                 "success-rate",
-
-                `${Number(
-                    stats.success_rate ?? 0
-                ).toFixed(2)}%`
-
+                `${Number(stats.success_rate ?? 0).toFixed(2)}%`
             );
 
             updateText(
@@ -276,23 +224,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
             updateConnection(false);
 
-            console.error(
-                "Statistics error:",
-                error
-            );
+            console.error("Statistics error:", error);
 
         } finally {
 
             statisticsLoading = false;
-
         }
-
     }
 
-
-    // ==========================================
+    // =========================================
     // MOBILE SIDEBAR
-    // ==========================================
+    // =========================================
 
     function openSidebar() {
 
@@ -304,9 +246,7 @@ document.addEventListener("DOMContentLoaded", () => {
             "aria-expanded",
             "true"
         );
-
     }
-
 
     function closeSidebar() {
 
@@ -318,9 +258,7 @@ document.addEventListener("DOMContentLoaded", () => {
             "aria-expanded",
             "false"
         );
-
     }
-
 
     get("open-sidebar").addEventListener(
         "click",
@@ -332,17 +270,13 @@ document.addEventListener("DOMContentLoaded", () => {
         closeSidebar
     );
 
-    overlay.addEventListener(
-        "click",
-        closeSidebar
-    );
+    overlay.addEventListener("click", closeSidebar);
 
     document.addEventListener("keydown", (event) => {
 
         if (event.key === "Escape") {
             closeSidebar();
         }
-
     });
 
     window.addEventListener("resize", () => {
@@ -350,20 +284,17 @@ document.addEventListener("DOMContentLoaded", () => {
         if (window.innerWidth > 768) {
             closeSidebar();
         }
-
     });
 
-
-    // ==========================================
+    // =========================================
     // PROCESSING STATE
-    // ==========================================
+    // =========================================
 
-    function setProcessing(
-        processing,
-        generating = false
-    ) {
+    function setProcessing(processing, generating = false) {
 
         isProcessing = processing;
+
+        sendBtn.classList.remove("stopping");
 
         sendBtn.disabled = processing;
 
@@ -371,39 +302,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
         newChatBtn.disabled = processing;
 
-        typingIndicator.hidden = !(
-            processing && generating
-        );
+        typingIndicator.textContent = "Preparing your chat…";
 
-        sendBtn.textContent =
-            processing && generating
-                ? "Processing..."
-                : "Send ➤";
+        typingIndicator.hidden = !(processing && generating);
+
+        sendBtn.textContent = processing && generating
+            ? "Processing..."
+            : "Send ➤";
 
         document.querySelectorAll(
             ".conversation-item button, .suggestion-card"
         ).forEach((button) => {
 
             button.disabled = processing;
-
         });
-
     }
 
-
-    // ==========================================
-    // CLEAR VISIBLE MESSAGES
-    // ==========================================
+    // =========================================
+    // CLEAR CHAT DISPLAY
+    // =========================================
 
     function clearChatDisplay() {
 
-        chatContainer.querySelectorAll(
-            ".message"
-        ).forEach((message) => {
-
-            message.remove();
-
-        });
+        chatContainer.querySelectorAll(".message")
+            .forEach((message) => {
+                message.remove();
+            });
 
         welcomeScreen.hidden = false;
 
@@ -412,13 +336,11 @@ document.addEventListener("DOMContentLoaded", () => {
         messageInput.style.height = "auto";
 
         chatContainer.scrollTop = 0;
-
     }
 
-
-    // ==========================================
-    // MARKDOWN RENDERING
-    // ==========================================
+    // =========================================
+    // SAFE MARKDOWN RENDERING
+    // =========================================
 
     function renderMarkdown(text, target) {
 
@@ -429,89 +351,62 @@ document.addEventListener("DOMContentLoaded", () => {
             target.textContent = source;
 
             return;
-
         }
 
         try {
 
-            const html = window.marked.parse(
-                source,
-                {
-                    gfm: true,
-                    breaks: true
-                }
-            );
+            const html = window.marked.parse(source, {
+                gfm: true,
+                breaks: true
+            });
 
-            const clean = window.DOMPurify.sanitize(
-                html,
-                {
+            const clean = window.DOMPurify.sanitize(html, {
 
-                    ALLOWED_TAGS: [
+                ALLOWED_TAGS: [
+                    "p", "br", "strong", "em",
+                    "del", "h1", "h2", "h3",
+                    "h4", "h5", "h6", "ul",
+                    "ol", "li", "blockquote",
+                    "pre", "code", "table",
+                    "thead", "tbody", "tr",
+                    "th", "td", "hr"
+                ],
 
-                        "p", "br", "strong", "em",
-                        "del", "h1", "h2", "h3",
-                        "h4", "h5", "h6", "ul",
-                        "ol", "li", "blockquote",
-                        "pre", "code", "table",
-                        "thead", "tbody", "tr",
-                        "th", "td", "hr"
+                ALLOWED_ATTR: ["class", "start"],
 
-                    ],
+                ALLOW_DATA_ATTR: false,
 
-                    ALLOWED_ATTR: [
-                        "class",
-                        "start"
-                    ],
-
-                    ALLOW_DATA_ATTR: false,
-
-                    RETURN_DOM_FRAGMENT: true
-
-                }
-            );
-
-            // Keep only programming language classes.
+                RETURN_DOM_FRAGMENT: true
+            });
 
             clean.querySelectorAll("[class]")
                 .forEach((element) => {
 
-                    const language =
-                        [...element.classList].find(
-                            (name) =>
-                                /^language-[a-z0-9_+#.-]+$/i
-                                    .test(name)
-                        );
+                    const language = [...element.classList].find(
+                        (name) => /^language-[a-z0-9_+#.-]+$/i.test(name)
+                    );
 
                     element.removeAttribute("class");
 
-                    if (
-                        element.tagName === "CODE" &&
-                        language
-                    ) {
+                    if (element.tagName === "CODE" && language) {
 
                         element.classList.add(language);
-
                     }
-
                 });
 
             target.replaceChildren(clean);
 
             target.classList.add("markdown-content");
 
-
-            // Code block formatting
+            // CODE BLOCKS
 
             target.querySelectorAll("pre > code")
                 .forEach((code) => {
 
                     const original = code.textContent;
 
-                    const languageClass =
-                        [...code.classList].find(
-                            (name) =>
-                                name.startsWith("language-")
-                        );
+                    const languageClass = [...code.classList]
+                        .find((name) => name.startsWith("language-"));
 
                     const language = languageClass
                         ? languageClass.slice(9)
@@ -519,23 +414,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     const pre = code.parentElement;
 
-                    const wrapper =
-                        document.createElement("div");
+                    const wrapper = document.createElement("div");
 
                     wrapper.className = "code-block";
 
-                    const toolbar =
-                        document.createElement("div");
+                    const toolbar = document.createElement("div");
 
                     toolbar.className = "code-toolbar";
 
-                    const label =
-                        document.createElement("span");
+                    const label = document.createElement("span");
 
                     label.textContent = language;
 
-                    const copy =
-                        document.createElement("button");
+                    const copy = document.createElement("button");
 
                     copy.type = "button";
 
@@ -543,48 +434,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     copy.textContent = "Copy code";
 
-                    copy.addEventListener(
-                        "click",
-                        async () => {
+                    copy.addEventListener("click", async () => {
 
-                            try {
+                        try {
 
-                                await navigator.clipboard
-                                    .writeText(original);
+                            await navigator.clipboard.writeText(original);
 
-                                copy.textContent = "Copied!";
+                            copy.textContent = "Copied!";
 
-                            } catch (error) {
+                        } catch {
 
-                                copy.textContent =
-                                    "Copy manually";
-
-                            }
-
-                            setTimeout(() => {
-
-                                copy.textContent =
-                                    "Copy code";
-
-                            }, 1800);
-
+                            copy.textContent = "Copy manually";
                         }
-                    );
+
+                        setTimeout(() => {
+
+                            copy.textContent = "Copy code";
+
+                        }, 1800);
+                    });
 
                     if (window.hljs) {
 
                         try {
 
-                            window.hljs.highlightElement(
-                                code
-                            );
+                            window.hljs.highlightElement(code);
 
-                        } catch (error) {
+                        } catch {
 
                             code.textContent = original;
-
                         }
-
                     }
 
                     toolbar.append(label, copy);
@@ -592,24 +471,20 @@ document.addEventListener("DOMContentLoaded", () => {
                     pre.replaceWith(wrapper);
 
                     wrapper.append(toolbar, pre);
-
                 });
 
-
-            // Markdown table formatting
+            // MARKDOWN TABLES
 
             target.querySelectorAll("table")
                 .forEach((table) => {
 
-                    const wrapper =
-                        document.createElement("div");
+                    const wrapper = document.createElement("div");
 
                     wrapper.className = "markdown-table";
 
                     table.replaceWith(wrapper);
 
                     wrapper.appendChild(table);
-
                 });
 
         } catch (error) {
@@ -618,19 +493,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
             target.textContent = source;
 
-            console.warn(
-                "Markdown rendering failed:",
-                error
-            );
-
+            console.warn("Markdown rendering failed:", error);
         }
-
     }
 
-
-    // ==========================================
+    // =========================================
     // MESSAGE METADATA
-    // ==========================================
+    // =========================================
 
     function createMeta(text) {
 
@@ -639,13 +508,11 @@ document.addEventListener("DOMContentLoaded", () => {
         span.textContent = text;
 
         return span;
-
     }
 
-
-    // ==========================================
+    // =========================================
     // DISPLAY CHAT MESSAGE
-    // ==========================================
+    // =========================================
 
     function addMessage(
         role,
@@ -663,18 +530,14 @@ document.addEventListener("DOMContentLoaded", () => {
             : "message assistant";
 
         if (data.success === false) {
-
             message.classList.add("error");
-
         }
 
         const avatar = document.createElement("div");
 
         avatar.className = "message-avatar";
 
-        avatar.textContent = role === "user"
-            ? "S"
-            : "A";
+        avatar.textContent = role === "user" ? "S" : "A";
 
         const content = document.createElement("div");
 
@@ -690,29 +553,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
         } else if (data.execution_mode === "tool") {
 
-            header.textContent =
-                `AgentOS • ${data.tool || "Local Tool"}`;
+            header.textContent = `AgentOS • ${data.tool || "Local Tool"}`;
 
         } else {
 
-            header.textContent =
-                `AgentOS • ${data.agent || "AI Assistant"}`;
-
+            header.textContent = `AgentOS • ${data.agent || "AI Assistant"}`;
         }
-
 
         const messageText = document.createElement("div");
 
         messageText.className = "message-text";
 
         if (
-
             role === "assistant" &&
-
             data.success === true &&
-
             data.execution_mode !== "tool"
-
         ) {
 
             renderMarkdown(text, messageText);
@@ -720,13 +575,9 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
 
             messageText.textContent = text;
-
         }
 
         content.append(header, messageText);
-
-
-        // Response metadata
 
         if (role === "assistant") {
 
@@ -737,102 +588,62 @@ document.addEventListener("DOMContentLoaded", () => {
             if (data.execution_mode) {
 
                 meta.appendChild(
-
                     createMeta(
-
                         data.execution_mode === "tool"
                             ? "Local Tool"
                             : "AI Agent"
-
                     )
-
                 );
-
             }
 
             if (data.category) {
 
                 meta.appendChild(
-                    createMeta(
-                        `Category: ${data.category}`
-                    )
+                    createMeta(`Category: ${data.category}`)
                 );
-
             }
 
             if (data.model) {
 
                 meta.appendChild(
-                    createMeta(
-                        `Model: ${data.model}`
-                    )
+                    createMeta(`Model: ${data.model}`)
                 );
-
             }
 
             if (data.response_time != null) {
 
                 meta.appendChild(
-
                     createMeta(
-
-                        `AI Time: ${Number(
-                            data.response_time
-                        ).toFixed(2)}s`
-
+                        `AI Time: ${Number(data.response_time).toFixed(2)}s`
                     )
-
                 );
-
             }
 
             if (data.total_execution_time != null) {
 
                 meta.appendChild(
-
                     createMeta(
-
-                        `Total Time: ${Number(
-                            data.total_execution_time
-                        ).toFixed(4)}s`
-
+                        `Total Time: ${Number(data.total_execution_time).toFixed(4)}s`
                     )
-
                 );
-
             }
 
             if (data.success !== undefined) {
 
                 meta.appendChild(
-
-                    createMeta(
-                        data.success
-                            ? "SUCCESS"
-                            : "FAILED"
-                    )
-
+                    createMeta(data.success ? "SUCCESS" : "FAILED")
                 );
-
             }
 
-            if (
-                data.success &&
-                data.memory_saved === false
-            ) {
+            if (data.success && data.memory_saved === false) {
 
-                meta.appendChild(
-                    createMeta("Not saved")
-                );
-
+                meta.appendChild(createMeta("Not saved"));
             }
 
             if (meta.children.length > 0) {
 
                 content.appendChild(meta);
-
             }
-
         }
 
         message.append(avatar, content);
@@ -842,37 +653,27 @@ document.addEventListener("DOMContentLoaded", () => {
         if (autoScroll) {
 
             scrollToBottom();
-
         }
 
+        return message;
     }
 
-
-    // ==========================================
-    // RENDER CONVERSATION SIDEBAR
-    // ==========================================
+    // =========================================
+    // DISPLAY CONVERSATION HISTORY
+    // =========================================
 
     function renderConversationList() {
 
         conversationList.replaceChildren();
 
-        const search = searchInput.value
-            .trim()
-            .toLowerCase();
+        const search = searchInput.value.trim().toLowerCase();
 
         const filtered = conversations.filter(
             (conversation) =>
-
-                conversation.title
-                    .toLowerCase()
-                    .includes(search)
-
+                conversation.title.toLowerCase().includes(search)
         );
 
-        updateText(
-            "conversation-count",
-            conversations.length
-        );
+        updateText("conversation-count", conversations.length);
 
         if (filtered.length === 0) {
 
@@ -887,7 +688,6 @@ document.addEventListener("DOMContentLoaded", () => {
             conversationList.appendChild(empty);
 
             return;
-
         }
 
         filtered.forEach((conversation) => {
@@ -896,16 +696,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             item.className = "conversation-item";
 
-            if (
-                conversation.id === activeConversationId
-            ) {
+            if (conversation.id === activeConversationId) {
 
                 item.classList.add("active");
-
             }
-
-
-            // Open conversation button
 
             const open = document.createElement("button");
 
@@ -923,8 +717,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             name.textContent = conversation.title;
 
-            const details =
-                document.createElement("span");
+            const details = document.createElement("span");
 
             details.className = "conversation-details";
 
@@ -938,22 +731,15 @@ document.addEventListener("DOMContentLoaded", () => {
             open.addEventListener("click", () => {
 
                 openConversation(conversation.id);
-
             });
 
-
-            // Conversation actions
-
-            const actions =
-                document.createElement("div");
+            const actions = document.createElement("div");
 
             actions.className = "conversation-actions";
 
+            // RENAME BUTTON
 
-            // Rename button
-
-            const rename =
-                document.createElement("button");
+            const rename = document.createElement("button");
 
             rename.className = "icon-btn";
 
@@ -973,14 +759,11 @@ document.addEventListener("DOMContentLoaded", () => {
             rename.addEventListener("click", () => {
 
                 renameConversation(conversation);
-
             });
 
+            // DELETE BUTTON
 
-            // Delete button
-
-            const remove =
-                document.createElement("button");
+            const remove = document.createElement("button");
 
             remove.className = "icon-btn delete-btn";
 
@@ -1000,7 +783,6 @@ document.addEventListener("DOMContentLoaded", () => {
             remove.addEventListener("click", () => {
 
                 deleteConversation(conversation);
-
             });
 
             actions.append(rename, remove);
@@ -1008,21 +790,16 @@ document.addEventListener("DOMContentLoaded", () => {
             item.append(open, actions);
 
             conversationList.appendChild(item);
-
         });
-
     }
 
-
-    // ==========================================
-    // LOAD CONVERSATIONS FROM SQLITE API
-    // ==========================================
+    // =========================================
+    // LOAD CONVERSATIONS
+    // =========================================
 
     async function loadConversations() {
 
-        const data = await apiRequest(
-            "/api/conversations"
-        );
+        const data = await apiRequest("/api/conversations");
 
         conversations = data.conversations || [];
 
@@ -1034,53 +811,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (current) {
 
-            conversationTitle.textContent =
-                current.title;
-
+            conversationTitle.textContent = current.title;
         }
 
         return conversations;
-
     }
 
-
-    // ==========================================
+    // =========================================
     // CREATE CONVERSATION
-    // ==========================================
+    // =========================================
 
     async function createConversation() {
 
         const data = await apiRequest(
-
             "/api/conversations",
-
-            jsonOptions(
-                "POST",
-                {
-                    title: "New Chat"
-                }
-            )
-
+            jsonOptions("POST", {
+                title: "New Chat"
+            })
         );
 
         const conversation = data.conversation;
 
         if (!conversation || !conversation.id) {
 
-            throw new Error(
-                "Conversation creation failed."
-            );
-
+            throw new Error("Conversation creation failed.");
         }
 
         activeConversationId = conversation.id;
 
-        saveActiveConversation(
-            activeConversationId
-        );
+        saveActiveConversation(activeConversationId);
 
-        conversationTitle.textContent =
-            conversation.title;
+        conversationTitle.textContent = conversation.title;
 
         conversations.unshift(conversation);
 
@@ -1089,13 +850,11 @@ document.addEventListener("DOMContentLoaded", () => {
         renderConversationList();
 
         return conversation.id;
-
     }
 
-
-    // ==========================================
-    // NEW CHAT
-    // ==========================================
+    // =========================================
+    // START NEW CHAT
+    // =========================================
 
     function startNewChat() {
 
@@ -1109,8 +868,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         clearChatDisplay();
 
-        conversationTitle.textContent =
-            "New Chat";
+        conversationTitle.textContent = "New Chat";
 
         searchInput.value = "";
 
@@ -1119,62 +877,43 @@ document.addEventListener("DOMContentLoaded", () => {
         closeSidebar();
 
         messageInput.focus();
-
-        // The database conversation is created
-        // when the first message is sent.
-
     }
 
-
-    // ==========================================
-    // RESTORE CONVERSATION
-    // ==========================================
+    // =========================================
+    // RESTORE SAVED CONVERSATION
+    // =========================================
 
     async function restoreConversation(id) {
 
         const data = await apiRequest(
-
             `/api/conversations/${encodeURIComponent(id)}`
-
         );
 
         const conversation = data.conversation;
 
         if (!conversation || !conversation.id) {
 
-            throw new Error(
-                "Invalid conversation response."
-            );
-
+            throw new Error("Invalid conversation response.");
         }
 
         clearChatDisplay();
 
         activeConversationId = conversation.id;
 
-        saveActiveConversation(
-            activeConversationId
-        );
+        saveActiveConversation(activeConversationId);
 
-        conversationTitle.textContent =
-            conversation.title;
+        conversationTitle.textContent = conversation.title;
 
         const messages = conversation.messages || [];
 
         messages.forEach((message) => {
 
             addMessage(
-
                 message.role,
-
                 message.content,
-
                 message.metadata || {},
-
                 false
-
             );
-
         });
 
         renderConversationList();
@@ -1182,9 +921,11 @@ document.addEventListener("DOMContentLoaded", () => {
         scrollToBottom();
 
         closeSidebar();
-
     }
 
+    // =========================================
+    // OPEN CONVERSATION
+    // =========================================
 
     async function openConversation(id) {
 
@@ -1197,7 +938,6 @@ document.addEventListener("DOMContentLoaded", () => {
             closeSidebar();
 
             return;
-
         }
 
         setProcessing(true);
@@ -1208,23 +948,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         } catch (error) {
 
-            showNotification(
-                error.message,
-                true
-            );
+            showNotification(error.message, true);
 
             if (error.status === 404) {
 
                 try {
-
                     await loadConversations();
-
                 } catch (refreshError) {
-
                     console.error(refreshError);
-
                 }
-
             }
 
         } finally {
@@ -1232,15 +964,12 @@ document.addEventListener("DOMContentLoaded", () => {
             setProcessing(false);
 
             messageInput.focus();
-
         }
-
     }
 
-
-    // ==========================================
+    // =========================================
     // RENAME CONVERSATION
-    // ==========================================
+    // =========================================
 
     async function renameConversation(conversation) {
 
@@ -1249,11 +978,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const newTitle = window.prompt(
-
             "Enter a new conversation title:",
-
             conversation.title
-
         );
 
         if (newTitle === null) {
@@ -1265,15 +991,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!title || title.length > 100) {
 
             showNotification(
-
                 "Title must contain 1 to 100 characters.",
-
                 true
-
             );
 
             return;
-
         }
 
         if (title === conversation.title) {
@@ -1285,64 +1007,46 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
 
             await apiRequest(
-
-                `/api/conversations/${conversation.id}`,
-
-                jsonOptions(
-                    "PATCH",
-                    { title }
-                )
-
+                `/api/conversations/${encodeURIComponent(conversation.id)}`,
+                jsonOptions("PATCH", { title })
             );
 
             conversation.title = title;
 
-            if (
-                activeConversationId === conversation.id
-            ) {
+            if (activeConversationId === conversation.id) {
 
                 conversationTitle.textContent = title;
-
             }
 
             renderConversationList();
 
-            showNotification(
-                "Conversation renamed successfully."
-            );
+            showNotification("Conversation renamed successfully.");
 
             try {
 
                 await loadConversations();
 
-            } catch (error) {
+            } catch {
 
                 showNotification(
                     "Renamed. Refresh to update the list.",
                     true
                 );
-
             }
 
         } catch (error) {
 
-            showNotification(
-                error.message,
-                true
-            );
+            showNotification(error.message, true);
 
         } finally {
 
             setProcessing(false);
-
         }
-
     }
 
-
-    // ==========================================
+    // =========================================
     // DELETE CONVERSATION
-    // ==========================================
+    // =========================================
 
     async function deleteConversation(conversation) {
 
@@ -1351,15 +1055,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const confirmed = window.confirm(
-
             `Delete "${conversation.title}"?\n\n` +
-
-            `This conversation contains ` +
-
-            `${conversation.message_count} messages.\n\n` +
-
+            `This conversation contains ${conversation.message_count} messages.\n\n` +
             "This action cannot be undone."
-
         );
 
         if (!confirmed) {
@@ -1371,24 +1069,17 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
 
             await apiRequest(
-
-                `/api/conversations/${conversation.id}`,
-
+                `/api/conversations/${encodeURIComponent(conversation.id)}`,
                 {
                     method: "DELETE"
                 }
-
             );
 
             conversations = conversations.filter(
-
                 (item) => item.id !== conversation.id
-
             );
 
-            if (
-                activeConversationId === conversation.id
-            ) {
+            if (activeConversationId === conversation.id) {
 
                 activeConversationId = null;
 
@@ -1396,52 +1087,289 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 clearChatDisplay();
 
-                conversationTitle.textContent =
-                    "New Chat";
-
+                conversationTitle.textContent = "New Chat";
             }
 
             renderConversationList();
 
-            showNotification(
-                "Conversation deleted successfully."
-            );
+            showNotification("Conversation deleted successfully.");
 
             await loadStatistics();
 
         } catch (error) {
 
-            showNotification(
-                error.message,
-                true
-            );
+            showNotification(error.message, true);
 
             if (error.status === 404) {
 
                 try {
-
                     await loadConversations();
-
                 } catch (refreshError) {
-
                     console.error(refreshError);
-
                 }
-
             }
 
         } finally {
 
             setProcessing(false);
-
         }
-
     }
 
+    // =========================================
+    // DAY 6 - REAL-TIME STREAM READER
+    // =========================================
 
-    // ==========================================
+    async function readReply(
+        text,
+        conversationId,
+        signal,
+        onEvent
+    ) {
+
+        const response = await fetch(
+            `${API_BASE}/api/chat/stream`,
+            {
+                ...jsonOptions("POST", {
+                    message: text,
+                    conversation_id: conversationId
+                }),
+                signal
+            }
+        );
+
+        if (!response.ok) {
+
+            const body = await response.json().catch(() => ({}));
+
+            const error = new Error(
+                typeof body.detail === "string"
+                    ? body.detail
+                    : `Request failed (${response.status}).`
+            );
+
+            error.status = response.status;
+
+            throw error;
+        }
+
+        if (!response.body) {
+
+            throw new Error("Streaming response unavailable.");
+        }
+
+        const reader = response.body.getReader();
+
+        const decoder = new TextDecoder();
+
+        let buffer = "";
+
+        try {
+
+            while (true) {
+
+                const { done, value } = await reader.read();
+
+                buffer += decoder.decode(value, {
+                    stream: !done
+                });
+
+                const lines = buffer.split("\n");
+
+                buffer = done ? "" : lines.pop();
+
+                for (const line of lines) {
+
+                    if (!line.trim()) {
+                        continue;
+                    }
+
+                    const event = JSON.parse(line);
+
+                    if (
+                        event.type === "done" ||
+                        event.type === "error"
+                    ) {
+
+                        return event;
+                    }
+
+                    onEvent(event);
+                }
+
+                if (done) {
+
+                    throw new Error(
+                        "Stream ended before completion. Check chat history."
+                    );
+                }
+            }
+
+        } finally {
+
+            reader.releaseLock();
+        }
+    }
+
+    // =========================================
+    // STOP GENERATION BUTTON
+    // =========================================
+
+    sendBtn.addEventListener("click", (event) => {
+
+        if (!activeStream) {
+            return;
+        }
+
+        event.preventDefault();
+
+        sendBtn.disabled = true;
+
+        sendBtn.textContent = "Stopping...";
+
+        activeStream.abort();
+    });
+
+    // =========================================
+    // REAL-TIME RESPONSE GENERATION
+    // =========================================
+
+    async function streamReply(text, conversationId) {
+
+        const controller = new AbortController();
+
+        activeStream = controller;
+
+        let preview = null;
+
+        let partial = "";
+
+        let timer = null;
+
+        let agent = "AI Assistant";
+
+        function atBottom() {
+
+            return (
+                chatContainer.scrollHeight -
+                chatContainer.scrollTop -
+                chatContainer.clientHeight
+            ) < 90;
+        }
+
+        function paint() {
+
+            timer = null;
+
+            if (!preview) {
+                return;
+            }
+
+            const follow = atBottom();
+
+            renderMarkdown(
+                partial,
+                preview.querySelector(".message-text")
+            );
+
+            if (follow) {
+                scrollToBottom();
+            }
+        }
+
+        try {
+
+            return await readReply(
+                text,
+                conversationId,
+                controller.signal,
+                (event) => {
+
+                    // ROUTING AND GENERATION STATUS
+
+                    if (event.type === "status") {
+
+                        sendBtn.disabled = false;
+
+                        sendBtn.classList.add("stopping");
+
+                        sendBtn.textContent = "■ Stop";
+
+                        agent = event.agent || agent;
+
+                        typingIndicator.textContent =
+                            event.stage === "routing"
+                                ? "Choosing an agent…"
+                                : `${agent} is thinking…`;
+                    }
+
+                    // INCOMING TEXT CHUNKS
+
+                    else if (event.type === "delta") {
+
+                        if (typeof event.text !== "string") {
+                            throw new Error("Invalid response chunk.");
+                        }
+
+                        partial += event.text;
+
+                        if (!preview) {
+
+                            typingIndicator.hidden = true;
+
+                            preview = addMessage(
+                                "assistant",
+                                "",
+                                { agent }
+                            );
+
+                            preview.classList.add("streaming");
+
+                            paint();
+
+                        } else if (timer === null) {
+
+                            timer = setTimeout(paint, 90);
+                        }
+                    }
+                }
+            );
+
+        } catch (error) {
+
+            if (controller.signal.aborted) {
+
+                return {
+                    stopped: true,
+                    partial,
+                    agent
+                };
+            }
+
+            controller.abort();
+
+            throw error;
+
+        } finally {
+
+            clearTimeout(timer);
+
+            preview?.remove();
+
+            activeStream = null;
+
+            sendBtn.disabled = true;
+
+            sendBtn.classList.remove("stopping");
+
+            sendBtn.textContent = "Send ➤";
+
+            typingIndicator.hidden = true;
+        }
+    }
+
+    // =========================================
     // SEND MESSAGE
-    // ==========================================
+    // =========================================
 
     async function sendMessage(message) {
 
@@ -1454,15 +1382,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (text.length > 10000) {
 
             showNotification(
-
                 "Message exceeds 10000 characters.",
-
                 true
-
             );
 
             return;
-
         }
 
         setProcessing(true, true);
@@ -1471,17 +1395,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         try {
 
-            // Create a database conversation
-            // before sending the first message.
+            // CREATE CHAT IF REQUIRED
 
             if (!activeConversationId) {
 
                 await createConversation();
-
             }
 
-            const conversationId =
-                activeConversationId;
+            const conversationId = activeConversationId;
+
+            // DISPLAY USER MESSAGE
 
             addMessage("user", text);
 
@@ -1491,90 +1414,90 @@ document.addEventListener("DOMContentLoaded", () => {
 
             messageInput.style.height = "auto";
 
-            const data = await apiRequest(
+            // START REAL-TIME STREAMING
 
-                "/api/chat",
-
-                jsonOptions(
-
-                    "POST",
-
-                    {
-
-                        message: text,
-
-                        conversation_id: conversationId
-
-                    }
-
-                )
-
+            const data = await streamReply(
+                text,
+                conversationId
             );
 
-            if (data.success) {
+            // USER STOPPED GENERATION
+
+            if (data.stopped) {
+
+                const stopped = addMessage(
+                    "assistant",
+                    data.partial ||
+                        "Generation stopped before the first response.",
+                    {
+                        agent: data.agent
+                    }
+                );
+
+                stopped.classList.add("stopped");
+                if (data.partial) {
+
+    renderMarkdown(
+        data.partial,
+        stopped.querySelector(".message-text")
+    );
+}
+
+                stopped.querySelector(".message-header")
+                    .textContent += " • Stopped";
+
+                showNotification(
+                    "Generation stopped. Partial replies are not saved."
+                );
+            }
+
+            // SUCCESSFUL RESPONSE
+
+            else if (data.success) {
 
                 addMessage(
-
                     "assistant",
-
-                    data.response ||
-                        "No response received.",
-
+                    data.response || "No response received.",
                     data
-
                 );
 
                 if (data.memory_warning) {
 
                     showNotification(
-
                         data.memory_warning,
-
                         true
-
                     );
-
                 }
+            }
 
-            } else {
+            // FAILED RESPONSE
+
+            else {
 
                 addMessage(
-
                     "assistant",
-
-                    data.error ||
-                        "Task execution failed.",
-
+                    data.error || "Task execution failed.",
                     {
-
                         ...data,
-
                         success: false
-
                     }
-
                 );
-
             }
 
             updateConnection(true);
 
-            // Refresh automatic titles and counts.
+            // REFRESH CONVERSATION HISTORY
 
             try {
 
                 await loadConversations();
 
-            } catch (error) {
+            } catch {
 
                 showNotification(
-
                     "Unable to refresh chat history.",
-
                     true
-
                 );
-
             }
 
         } catch (error) {
@@ -1582,29 +1505,19 @@ document.addEventListener("DOMContentLoaded", () => {
             if (displayed) {
 
                 addMessage(
-
                     "assistant",
-
-                    error.message ||
-                        "Unable to contact AgentOS.",
-
+                    error.message || "Unable to contact AgentOS.",
                     {
                         success: false
                     }
-
                 );
 
             } else {
 
                 showNotification(
-
-                    "Unable to create conversation. " +
-                    "Check the backend connection.",
-
+                    "Unable to create conversation. Check the backend connection.",
                     true
-
                 );
-
             }
 
             if (error.status === 404) {
@@ -1617,12 +1530,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     "Conversation unavailable";
 
                 showNotification(
-
-                    "This chat no longer exists. " +
-                    "Click New Chat to continue.",
-
+                    "This chat is unavailable. Click New Chat to continue.",
                     true
-
                 );
 
                 try {
@@ -1632,15 +1541,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 } catch (refreshError) {
 
                     console.error(refreshError);
-
                 }
-
             }
 
-            console.error(
-                "Chat error:",
-                error
-            );
+            if (error.status === 409) {
+
+                showNotification(
+                    "This conversation is already processing a request.",
+                    true
+                );
+            }
+
+            console.error("Chat error:", error);
 
         } finally {
 
@@ -1649,74 +1561,71 @@ document.addEventListener("DOMContentLoaded", () => {
             messageInput.focus();
 
             await loadStatistics();
-
         }
-
     }
 
-
-    // ==========================================
-    // EVENT LISTENERS
-    // ==========================================
+    // =========================================
+    // FORM SUBMISSION
+    // =========================================
 
     chatForm.addEventListener("submit", (event) => {
 
         event.preventDefault();
 
         sendMessage(messageInput.value);
-
     });
 
+    // =========================================
+    // KEYBOARD CONTROLS
+    // =========================================
 
-    messageInput.addEventListener(
-        "keydown",
-        (event) => {
+    messageInput.addEventListener("keydown", (event) => {
 
-            if (
+        if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            !event.isComposing
+        ) {
 
-                event.key === "Enter" &&
+            event.preventDefault();
 
-                !event.shiftKey &&
-
-                !event.isComposing
-
-            ) {
-
-                event.preventDefault();
-
-                sendMessage(messageInput.value);
-
-            }
-
+            sendMessage(messageInput.value);
         }
-    );
+    });
 
+    // =========================================
+    // AUTO-RESIZE MESSAGE INPUT
+    // =========================================
 
     messageInput.addEventListener("input", () => {
 
         messageInput.style.height = "auto";
 
         messageInput.style.height =
-
-            `${Math.min(
-                messageInput.scrollHeight,
-                150
-            )}px`;
-
+            `${Math.min(messageInput.scrollHeight, 150)}px`;
     });
 
+    // =========================================
+    // NEW CHAT BUTTON
+    // =========================================
 
     newChatBtn.addEventListener(
         "click",
         startNewChat
     );
 
+    // =========================================
+    // SEARCH CONVERSATIONS
+    // =========================================
 
     searchInput.addEventListener(
         "input",
         renderConversationList
     );
 
+    // =========================================
+    // SUGGESTION CARDS
+    // =========================================
 
     document.querySelectorAll(".suggestion-card")
         .forEach((card) => {
@@ -1728,23 +1637,19 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (prompt && !isProcessing) {
 
                     sendMessage(prompt);
-
                 }
-
             });
-
         });
 
-
-    // ==========================================
-    // APPLICATION INITIALIZATION
-    // ==========================================
+    // =========================================
+    // INITIALIZE AGENTOS
+    // =========================================
 
     async function initialize() {
 
-        console.log(
-            "AgentOS v0.6.0 initialized"
-        );
+        console.log("AgentOS v0.7.0 initialized");
+
+        console.log("Real-time streaming enabled");
 
         setProcessing(true);
 
@@ -1754,15 +1659,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
             await loadConversations();
 
-            const savedId =
-                getSavedConversation();
+            const savedId = getSavedConversation();
 
-            const savedConversation =
-                conversations.find(
-
-                    (item) => item.id === savedId
-
-                );
+            const savedConversation = conversations.find(
+                (item) => item.id === savedId
+            );
 
             if (savedConversation) {
 
@@ -1778,23 +1679,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 conversationTitle.textContent =
                     "AgentOS Workspace";
-
             }
 
         } catch (error) {
 
-            console.error(
-                "Initialization failed:",
-                error
-            );
+            console.error("Initialization failed:", error);
 
             showNotification(
-
-                "Unable to load conversations. " +
-                "Check the server and refresh.",
-
+                "Unable to load conversations. Check the server and refresh.",
                 true
-
             );
 
         } finally {
@@ -1802,15 +1695,19 @@ document.addEventListener("DOMContentLoaded", () => {
             setProcessing(false);
 
             messageInput.focus();
-
         }
-
     }
 
-
-    // Refresh backend statistics every 5 seconds
+    // =========================================
+    // AUTOMATIC STATISTICS REFRESH
+    // =========================================
 
     setInterval(loadStatistics, 5000);
+
+    // =========================================
+    // START APPLICATION
+    // =========================================
+
     initialize();
 
 });
