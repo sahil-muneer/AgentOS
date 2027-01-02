@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from core.agent_service import AgentService
+from api.document_routes import create_document_router
 
 from core.config import (
     APP_NAME,
@@ -52,10 +53,12 @@ app = FastAPI(
 
     title="AgentOS API",
 
-    description=(
+        description=(
         "Intelligent Multi-Agent AI System "
         "with persistent conversation management, "
-        "local AI inference and local tools."
+        "real-time AI streaming, document intelligence, "
+        "semantic retrieval, retrieval-augmented "
+        "generation, local AI inference and local tools."
     ),
 
     version=APP_VERSION
@@ -268,6 +271,54 @@ async def reserve_turn(request: ChatRequest):
 
             active_turns.discard(key)
 
+# ==========================================
+# DOCUMENT REQUEST PROTECTION
+# ==========================================
+
+async def reserve_document_turn(
+    conversation_id: UUID
+):
+
+    key = conversation_id
+
+    with turn_lock:
+
+        if key in active_turns:
+
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Another operation is already "
+                    "running in this conversation."
+                )
+            )
+
+        active_turns.add(key)
+
+    try:
+
+        yield
+
+    finally:
+
+        with turn_lock:
+
+            active_turns.discard(key)
+
+
+# ==========================================
+# DOCUMENT INTELLIGENCE API
+# ==========================================
+
+document_router = create_document_router(
+
+    store=service.store,
+
+    reserve_document_turn=reserve_document_turn
+
+)
+
+app.include_router(document_router)
 
 # ==========================================
 # STREAMING RESPONSE HANDLER
@@ -779,7 +830,10 @@ def rename_conversation(
 
 @app.delete(
     "/api/conversations/{conversation_id}",
-    tags=["Conversations"]
+    tags=["Conversations"],
+    dependencies=[
+        Depends(reserve_document_turn)
+    ]
 )
 def delete_conversation(conversation_id: UUID):
 

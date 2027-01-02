@@ -540,11 +540,17 @@ class ConversationStore:
 
                     VALUES (?, ?, ?, ?, ?)
                     """,
-                    (
+                                        (
                         conversation_id,
                         "user",
                         user_message,
-                        "{}",
+
+                        (
+                            '{"execution_mode":"document"}'
+                            if metadata.get("execution_mode") == "document"
+                            else "{}"
+                        ),
+
                         now
                     )
                 )
@@ -663,13 +669,18 @@ class ConversationStore:
                     """
                     SELECT role, content
 
-                    FROM messages
+FROM messages
 
-                    WHERE conversation_id = ?
+WHERE conversation_id = ?
 
-                    ORDER BY id DESC
+AND COALESCE(
+    json_extract(metadata, '$.execution_mode'),
+    ''
+) <> 'document'
 
-                    LIMIT ?
+ORDER BY id DESC
+
+LIMIT ?
                     """,
                     (
                         conversation_id,

@@ -272,6 +272,13 @@ class ChatMemory:
                 if message.get("role") != "user":
 
                     continue
+                                # Exclude document questions from user facts
+
+                metadata = message.get("metadata") or {}
+
+                if metadata.get("execution_mode") == "document":
+
+                    continue
 
                 content = message.get(
                     "content",

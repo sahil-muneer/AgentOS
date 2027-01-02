@@ -27,7 +27,7 @@
         src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js">
     </script>
 
-    <script defer src="script.js?v=0.7.0-2"></script>
+    <script defer src="script.js?v=0.8.0-1"></script>
 
 </head>
 
@@ -54,7 +54,7 @@
 
                     <h1>AgentOS</h1>
 
-                    <span>Version 0.7.0</span>
+                    <span>Version 0.8.0</span>
 
                 </div>
 
@@ -367,44 +367,145 @@
 
             <!-- MESSAGE INPUT -->
 
-            <section class="input-section">
+            <!-- MESSAGE INPUT -->
 
-                <div id="typing-indicator"
-     class="typing-indicator"
-     role="status"
-     aria-live="polite"
-     hidden>
+<section class="input-section">
 
-    AgentOS is thinking...
+    <!-- DOCUMENT PANEL -->
 
-</div>
+    <div id="document-panel"
+         class="document-panel"
+         hidden>
 
-                <form id="chat-form" class="chat-form">
+        <div class="document-header">
 
-                    <textarea
-                        id="message-input"
-                        placeholder="Ask AgentOS anything..."
-                        aria-label="Message AgentOS"
-                        maxlength="10000"
-                        rows="1"
-                        required></textarea>
+            <span class="document-heading">
+                Documents
+            </span>
 
-                    <button id="send-btn"
-                            type="submit">
+            <span id="document-count"
+                  class="document-count">
+                0
+            </span>
 
-                        Send ➤
+        </div>
 
-                    </button>
+        <div id="document-list"
+             class="document-list">
+        </div>
 
-                </form>
+        <label class="document-mode">
 
-                <p class="input-footer">
+            <input type="checkbox"
+                   id="document-mode"
+                   disabled>
 
-                    Ollama · Local AI · SQLite Memory
+            <span>
+                Ask questions about uploaded documents
+            </span>
 
-                </p>
+        </label>
 
-            </section>
+    </div>
+
+    <!-- UPLOAD STATUS -->
+
+    <div id="upload-status"
+         class="upload-status"
+         role="status"
+         aria-live="polite"
+         hidden>
+
+        Uploading and indexing document...
+
+    </div>
+
+    <!-- AI GENERATION STATUS -->
+
+    <div id="typing-indicator"
+         class="typing-indicator"
+         role="status"
+         hidden>
+
+        AgentOS is processing your request...
+
+    </div>
+
+    <!-- CHAT INPUT FORM -->
+
+    <form id="chat-form"
+          class="chat-form">
+
+        <!-- HIDDEN FILE INPUT -->
+
+        <input type="file"
+               id="document-input"
+               accept=".pdf,.txt"
+               hidden>
+
+        <!-- ATTACHMENT BUTTON -->
+
+        <button id="attach-btn"
+                class="attach-btn"
+                type="button"
+                title="Attach PDF or TXT (Max 10 MB)"
+                aria-label="Attach document">
+
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 width="22"
+                 height="22"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+
+                <path d="M21.44 11.05
+                         12.25 20.24
+                         a6 6 0 0 1-8.49-8.49
+                         l9.19-9.19
+                         a4 4 0 0 1 5.66 5.66
+                         l-9.2 9.19
+                         a2 2 0 0 1-2.83-2.83
+                         l8.49-8.48">
+                </path>
+
+            </svg>
+
+        </button>
+
+        <!-- MESSAGE TEXTAREA -->
+
+        <textarea
+            id="message-input"
+            placeholder="Ask AgentOS anything..."
+            aria-label="Message AgentOS"
+            maxlength="10000"
+            rows="1"
+            required></textarea>
+
+        <!-- SEND AND STOP BUTTON -->
+
+        <button id="send-btn"
+                type="submit">
+
+            Send ➤
+
+        </button>
+
+    </form>
+
+    <!-- FOOTER -->
+
+    <p class="input-footer">
+
+        Ollama · Local AI · SQLite Memory · Document Intelligence
+
+    </p>
+
+</section>
 
         </main>
 
