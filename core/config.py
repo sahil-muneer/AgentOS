@@ -6,7 +6,7 @@ from pathlib import Path
 # ==========================================
 
 APP_NAME = "AgentOS"
-APP_VERSION = "0.7.0"
+APP_VERSION = "0.8.0"
 DEVELOPER = "Sahil Muneer Nowsheri"
 
 
@@ -16,6 +16,22 @@ DEVELOPER = "Sahil Muneer Nowsheri"
 
 MODEL_NAME = "qwen2.5:3b"
 OLLAMA_HOST = "http://localhost:11434"
+# =========================================
+# DOCUMENT INTELLIGENCE CONFIGURATION
+# =========================================
+
+EMBEDDING_MODEL = "nomic-embed-text"
+
+EMBEDDING_TIMEOUT = 120
+
+EMBEDDING_BATCH_SIZE = 8
+# =========================================
+# SEMANTIC RETRIEVAL CONFIGURATION
+# =========================================
+
+RETRIEVAL_TOP_K = 3
+
+RETRIEVAL_MIN_SIMILARITY = 0.5808
 
 TEMPERATURE = 0.3
 CONTEXT_WINDOW = 4096
